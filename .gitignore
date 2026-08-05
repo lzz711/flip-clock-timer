@@ -1,0 +1,14 @@
+# 安全
+*.env
+.env.*
+*key*
+*.pem
+*.p12
+
+# 系统
+Thumbs.db
+.DS_Store
+
+# 备份/临时
+*.bak
+*~

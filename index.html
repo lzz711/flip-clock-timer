@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>专注计时 · 太空玻璃风</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Barlow:wght@300;400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            heading: ['"Instrument Serif"', 'serif'],
+            body: ['Barlow', '"Noto Serif SC"', '"Source Han Serif SC"', '"思源宋体"', 'sans-serif'],
+          },
+          borderRadius: {
+            DEFAULT: '9999px',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    html, body { background: #000; }
+    body { font-family: 'Barlow', 'Noto Serif SC', 'Source Han Serif SC', '思源宋体', sans-serif; margin: 0; }
+
+    .liquid-glass {
+      background: rgba(255,255,255,0.01);
+      background-blend-mode: luminosity;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: none;
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.1);
+      position: relative;
+      overflow: hidden;
+    }
+    .liquid-glass::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      padding: 1.4px;
+      background: linear-gradient(180deg,
+        rgba(255,255,255,0.45) 0%,
+        rgba(255,255,255,0.15) 20%,
+        rgba(255,255,255,0) 40%,
+        rgba(255,255,255,0) 60%,
+        rgba(255,255,255,0.15) 80%,
+        rgba(255,255,255,0.45) 100%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+    .liquid-glass-strong {
+      background: rgba(255,255,255,0.01);
+      background-blend-mode: luminosity;
+      backdrop-filter: blur(50px);
+      -webkit-backdrop-filter: blur(50px);
+      border: none;
+      box-shadow: 4px 4px 4px rgba(0,0,0,0.05), inset 0 1px 1px rgba(255,255,255,0.15);
+      position: relative;
+      overflow: hidden;
+    }
+    .liquid-glass-strong::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      padding: 1.4px;
+      background: linear-gradient(180deg,
+        rgba(255,255,255,0.5) 0%,
+        rgba(255,255,255,0.2) 20%,
+        rgba(255,255,255,0) 40%,
+        rgba(255,255,255,0) 60%,
+        rgba(255,255,255,0.2) 80%,
+        rgba(255,255,255,0.5) 100%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .glass-panel {
+      background: rgba(255,255,255,0.3);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: none;
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.5);
+      text-shadow: 0 1px 3px rgba(20,45,75,0.75), 0 0 3px rgba(20,45,75,0.5);
+      position: relative;
+      overflow: hidden;
+    }
+    .glass-panel button {
+      text-shadow: 0 1px 3px rgba(20,45,75,0.75), 0 0 3px rgba(20,45,75,0.5);
+    }
+    .glass-panel button.bg-white { text-shadow: none; }    .glass-panel::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      padding: 1.4px;
+      background: linear-gradient(180deg,
+        rgba(255,255,255,0.45) 0%,
+        rgba(255,255,255,0.15) 20%,
+        rgba(255,255,255,0) 40%,
+        rgba(255,255,255,0) 60%,
+        rgba(255,255,255,0.15) 80%,
+        rgba(255,255,255,0.45) 100%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+            /* 翻页时钟：磨砂玻璃卡片 + 上下两半依次平滑过渡 */
+    .flip-unit {
+      --flip-w: 44px;
+      --flip-h: 58px;
+      --flip-fs: 58px;
+      --flip-shift: 6px;
+      perspective: 600px;
+      position: relative;
+      width: var(--flip-w);
+      height: var(--flip-h);
+    }
+    @media (min-width: 768px) {
+      .flip-unit { --flip-w: 66px; --flip-h: 88px; --flip-fs: 88px; }
+    }
+    .flip-half {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 50%;
+      overflow: hidden;
+      background-image: linear-gradient(to top right, #FFFFFF, #4484B8);
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.45);
+    }
+    .flip-half::before {
+      content: attr(data-value);
+      position: absolute;
+      left: 0;
+      width: 100%;
+      text-align: center;
+      font-size: var(--flip-fs);
+      line-height: var(--flip-fs);
+      font-family: 'Noto Serif SC', 'Source Han Serif SC', '思源宋体', sans-serif;
+      font-weight: 400;
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(30, 55, 85, 0.4), 0 0 1px rgba(30, 55, 85, 0.25);
+    }
+    .flip-top, .flip-top-new {
+      top: 0;
+      height: calc(50% + var(--flip-shift));
+      transform-origin: bottom;
+      border-radius: 10px 10px 2px 2px;
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.08);
+    }
+    .flip-bottom, .flip-bottom-new { bottom: 0; height: calc(50% - var(--flip-shift)); transform-origin: top; border-radius: 2px 2px 10px 10px; }
+    .flip-top::before { top: 0; }
+    .flip-bottom::before { bottom: 0; }
+    .flip-top { z-index: 2; }
+    .flip-bottom { z-index: 1; }
+    .flip-top-new { z-index: 1; }
+    .flip-bottom-new {
+      z-index: 3;
+      transform: rotateX(-90deg);
+      backface-visibility: hidden;
+      background-image: linear-gradient(to top right, #FFFFFF, #4484B8);
+    }
+    .flip-anim .flip-half { background-image: linear-gradient(to top right, #FFFFFF, #4484B8); }
+    .flip-anim .flip-top:not(.flip-top-new) { animation: flipTopFall 0.4s ease-in forwards, fallDim 0.4s ease-in forwards; }
+    .flip-anim .flip-bottom-new { animation: flipBottomUp 0.4s ease-out 0.32s forwards, riseBright 0.4s ease-out 0.32s forwards; }
+    @keyframes flipTopFall { from { transform: rotateX(0); } to { transform: rotateX(-90deg); } }
+    @keyframes flipBottomUp { from { transform: rotateX(-90deg); } to { transform: rotateX(0deg); } }
+    @keyframes fallDim { 0% { filter: brightness(1); } 100% { filter: brightness(0.72); } }
+    @keyframes riseBright { 0% { filter: brightness(0.72); } 100% { filter: brightness(1); } }
+    .flip-seam {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(50% + var(--flip-shift));
+      height: 3px;
+      transform: translateY(-50%);
+      z-index: 6;
+      background: rgba(255,255,255,0.38);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: inset 0 -1px 0 rgba(0,0,0,0.22), inset 0 1px 0 rgba(0,0,0,0.22);
+      pointer-events: none;
+    }
+@keyframes timerFlash {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+    .timer-flash { animation: timerFlash 0.9s ease-in-out infinite; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/framer-motion@11.11.17/dist/framer-motion.js"></script>
+  <script>window.Motion = window.FramerMotion || window.Motion;</script>
+
+  <script type="text/babel" data-presets="react">
+    (function () {
+    const { motion } = window.Motion;
+
+    const FadeVideo = window.FadeVideo = ({ src, className, style, loop = false }) => {
+      const videoRef = React.useRef(null);
+      const rafRef = React.useRef(null);
+      const timeoutRef = React.useRef(null);
+      const fadingOutRef = React.useRef(false);
+      const FADE_MS = 500;
+      const FADE_OUT_LEAD = 0.55;
+
+      const fadeTo = React.useCallback((target, duration) => {
+        const video = videoRef.current;
+        if (!video) return;
+        if (rafRef.current) cancelAnimationFrame(rafRef.current);
+        const from = parseFloat(video.style.opacity || '0');
+        const start = performance.now();
+        const tick = (now) => {
+          const t = Math.min((now - start) / duration, 1);
+          video.style.opacity = from + (target - from) * t;
+          if (t < 1) rafRef.current = requestAnimationFrame(tick);
+        };
+        rafRef.current = requestAnimationFrame(tick);
+      }, []);
+
+      React.useEffect(() => {
+        const video = videoRef.current;
+        if (!video) return;
+
+        const onLoadedData = () => {
+          video.style.opacity = 0;
+          video.play().catch(() => {});
+          fadeTo(1, FADE_MS);
+        };
+        const onTimeUpdate = () => {
+          if (loop) return;
+          if (!fadingOutRef.current && video.duration - video.currentTime <= FADE_OUT_LEAD && video.duration - video.currentTime > 0) {
+            fadingOutRef.current = true;
+            fadeTo(0, FADE_MS);
+          }
+        };
+        const onEnded = () => {
+          if (loop) return;
+          video.style.opacity = 0;
+          timeoutRef.current = setTimeout(() => {
+            video.currentTime = 0;
+            video.play().catch(() => {});
+            fadingOutRef.current = false;
+            fadeTo(1, FADE_MS);
+          }, 100);
+        };
+
+        video.addEventListener('loadeddata', onLoadedData);
+        video.addEventListener('timeupdate', onTimeUpdate);
+        video.addEventListener('ended', onEnded);
+        return () => {
+          if (rafRef.current) cancelAnimationFrame(rafRef.current);
+          if (timeoutRef.current) clearTimeout(timeoutRef.current);
+          video.removeEventListener('loadeddata', onLoadedData);
+          video.removeEventListener('timeupdate', onTimeUpdate);
+          video.removeEventListener('ended', onEnded);
+        };
+      }, [fadeTo, loop]);
+
+      return (
+        <video ref={videoRef} src={src} autoPlay muted playsInline preload="auto" loop={loop}
+          className={className}
+          style={{ opacity: 0, ...style }} />
+      );
+    };
+    })();
+  </script>
+
+  <script type="text/babel" data-presets="react">
+    (function () {
+    const { motion } = window.Motion;
+    const { useState, useEffect, useRef } = React;
+
+    const formatTime = (ms) => {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      const mm = String(m).padStart(2, '0');
+      const ss = String(s).padStart(2, '0');
+      return h > 0 ? h + ':' + mm + ':' + ss : mm + ':' + ss;
+    };
+
+    let audioCtx = null;
+    const ensureAudio = () => {
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        return audioCtx;
+      } catch (e) { return null; }
+    };
+
+    const beep = () => {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        for (let i = 0; i < 3; i++) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = 880;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          const t = now + i * 0.35;
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+          osc.start(t);
+          osc.stop(t + 0.3);
+        }
+      } catch (e) {}
+    };
+
+    const requestNotifyPermission = () => {
+      try {
+        if ('Notification' in window && Notification.permission === 'default') {
+          Notification.requestPermission().catch(() => {});
+        }
+      } catch (e) {}
+    };
+
+    const notifyDone = () => {
+      try {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification('时间到 ⏰', { body: '你的计时结束了，休息一下吧。', tag: 'timer-done' });
+        }
+      } catch (e) {}
+    };
+
+    const PRESETS = [
+      { label: '25 分钟', ms: 25 * 60 * 1000 },
+      { label: '5 分钟', ms: 5 * 60 * 1000 },
+      { label: '15 分钟', ms: 15 * 60 * 1000 },
+    ];
+
+    const RING_R = 150;
+    const RING_C = 2 * Math.PI * RING_R;
+    const HOUR_MS = 60 * 60 * 1000;
+
+    const formatFull = (ms) => {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      return [h, m, s].map((x) => String(x).padStart(2, '0')).join(':');
+    };
+
+    const FlipUnit = ({ value }) => {
+      const [display, setDisplay] = React.useState(value);
+      const [flipping, setFlipping] = React.useState(false);
+      React.useEffect(() => {
+        if (value === display) return;
+        setFlipping(true);
+        const t = setTimeout(() => { setDisplay(value); setFlipping(false); }, 760);
+        return () => clearTimeout(t);
+      }, [value]);
+      return (
+        <div className={'flip-unit ' + (flipping ? 'flip-anim' : '')}>
+          <div className="flip-half flip-top" data-value={display} />
+          <div className="flip-half flip-bottom" data-value={display} />
+          {flipping && <div className="flip-half flip-top flip-top-new" data-value={value} />}
+          {flipping && <div className="flip-half flip-bottom flip-bottom-new" data-value={value} />}
+          <div className="flip-seam" />
+        </div>
+      );
+    };
+
+    const FlipColon = () => (
+      <div className="flex flex-col items-center justify-center gap-3 px-1.5">
+        <span className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-white/60" />
+        <span className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-white/60" />
+      </div>
+    );
+
+    const FlipClock = ({ ms }) => {
+      const full = formatFull(ms);
+      return (
+        <div className="flex items-center gap-1 md:gap-2">
+          {full.split('').map((ch, i) => (
+            ch === ':' ? <FlipColon key={i} /> : <FlipUnit key={i} value={ch} />
+          ))}
+        </div>
+      );
+    };
+
+    const TimerApp = window.TimerApp = () => {
+      const [mode, setMode] = useState('countdown');
+      const [durationMs, setDurationMs] = useState(25 * 60 * 1000);
+      const [remainingMs, setRemainingMs] = useState(25 * 60 * 1000);
+      const [elapsedMs, setElapsedMs] = useState(0);
+      const [status, setStatus] = useState('idle');
+      const [endAt, setEndAt] = useState(null);
+      const [startAt, setStartAt] = useState(null);
+      const [nowTick, setNowTick] = useState(Date.now());
+      const [muted, setMuted] = useState(false);
+      const [clockStyle, setClockStyle] = useState('ring');
+      const [customMin, setCustomMin] = useState('25');
+      const [customSec, setCustomSec] = useState('0');
+
+      const displayRemaining = status === 'running' && mode === 'countdown'
+        ? Math.max(0, endAt - nowTick)
+        : remainingMs;
+      const displayElapsed = status === 'running' && mode === 'countup'
+        ? Math.max(0, nowTick - startAt)
+        : elapsedMs;
+
+      // 计时主循环
+      useEffect(() => {
+        if (status !== 'running') return;
+        const id = setInterval(() => {
+          const now = Date.now();
+          setNowTick(now);
+          if (mode === 'countdown' && endAt - now <= 0) {
+            setRemainingMs(0);
+            setStatus('finished');
+            setEndAt(null);
+            if (!muted) beep();
+            notifyDone();
+          }
+        }, 200);
+        return () => clearInterval(id);
+      }, [status, mode, endAt, muted]);
+
+      // 页面标题
+      useEffect(() => {
+        if (status === 'finished') {
+          document.title = '时间到！';
+        } else {
+          const ms = mode === 'countdown' ? displayRemaining : displayElapsed;
+          document.title = formatTime(ms) + ' · ' + (mode === 'countdown' ? '倒计时' : '正计时');
+        }
+      }, [mode, status, displayRemaining, displayElapsed]);
+
+      const start = () => {
+        if (mode === 'countdown') {
+          if (status === 'idle' || status === 'finished') {
+            setRemainingMs(durationMs);
+            setEndAt(Date.now() + durationMs);
+          } else if (status === 'paused') {
+            setEndAt(Date.now() + Math.max(0, remainingMs));
+          }
+          ensureAudio();
+          requestNotifyPermission();
+        } else {
+          if (status === 'idle' || status === 'finished') {
+            setElapsedMs(0);
+            setStartAt(Date.now());
+          } else if (status === 'paused') {
+            setStartAt(Date.now() - elapsedMs);
+          }
+          ensureAudio();
+        }
+        setStatus('running');
+      };
+
+      const pause = () => {
+        if (status !== 'running') return;
+        const now = Date.now();
+        if (mode === 'countdown') {
+          setRemainingMs(Math.max(0, endAt - now));
+        } else {
+          setElapsedMs(Math.max(0, now - startAt));
+        }
+        setStatus('paused');
+        setEndAt(null);
+        setStartAt(null);
+      };
+
+      const reset = () => {
+        setStatus('idle');
+        setEndAt(null);
+        setStartAt(null);
+        setElapsedMs(0);
+        setRemainingMs(durationMs);
+        setNowTick(Date.now());
+      };
+
+      const toggle = () => {
+        if (status === 'running') pause();
+        else start();
+      };
+
+      const applyPreset = (ms) => {
+        setDurationMs(ms);
+        setRemainingMs(ms);
+        setElapsedMs(0);
+        setStatus('idle');
+        setEndAt(null);
+        setStartAt(null);
+        setNowTick(Date.now());
+      };
+
+      const digits = (v) => v.replace(/\D/g, '').slice(0, 2);
+
+      const applyCustom = (minStr, secStr) => {
+        const m = Math.min(99, parseInt(minStr || '0', 10) || 0);
+        const s = Math.min(59, parseInt(secStr || '0', 10) || 0);
+        const ms = (m * 60 + s) * 1000;
+        setCustomMin(String(m));
+        setCustomSec(String(s));
+        setDurationMs(ms);
+        setRemainingMs(ms);
+        setElapsedMs(0);
+        setStatus('idle');
+        setEndAt(null);
+        setStartAt(null);
+        setNowTick(Date.now());
+      };
+
+      const switchMode = (m) => {
+        if (m === mode) return;
+        setMode(m);
+        setStatus('idle');
+        setEndAt(null);
+        setStartAt(null);
+        setElapsedMs(0);
+        setRemainingMs(durationMs);
+        setNowTick(Date.now());
+      };
+
+      // 键盘快捷键
+      useEffect(() => {
+        const onKey = (e) => {
+          if (e.code === 'Space') {
+            e.preventDefault();
+            if (status === 'running') pause(); else start();
+          } else if (e.code === 'KeyR') {
+            e.preventDefault();
+            reset();
+          }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, [status, mode, remainingMs, elapsedMs, durationMs]);
+
+      const progress = mode === 'countdown'
+        ? (durationMs > 0 ? displayRemaining / durationMs : 0)
+        : ((displayElapsed % HOUR_MS) / HOUR_MS);
+
+      const statusText = status === 'running' ? '进行中'
+        : status === 'paused' ? '已暂停'
+        : status === 'finished' ? '时间到！'
+        : '准备就绪';
+
+      const timeText = mode === 'countdown' ? formatTime(displayRemaining) : formatTime(displayElapsed);
+      const clockMs = mode === 'countdown' ? displayRemaining : displayElapsed;
+
+
+      return (
+        <section className="relative min-h-screen bg-black overflow-hidden">
+          <FadeVideo
+            src="花园海岸.mp4"
+            loop
+            className="absolute left-1/2 top-0 -translate-x-1/2 object-cover object-top z-0 max-w-none"
+            style={{ width: '120%', height: '120%' }}
+          />
+
+          <div className="relative z-10 flex flex-col min-h-screen">
+            <header className="fixed top-4 left-0 right-0 z-50 flex items-center justify-between px-8 lg:px-16">
+              <div className="w-12 h-12 glass-panel rounded-full flex items-center justify-center font-heading italic text-white text-xl">a</div>
+              <button
+                onClick={() => setMuted(!muted)}
+                className="glass-panel rounded-full px-4 py-2 text-xs font-medium text-white/90 font-body"
+              >
+                {muted ? '取消静音' : '静音'}
+              </button>
+            </header>
+
+            <main className="flex-1 flex flex-col items-center justify-center px-4 pt-24 pb-10">
+              {/* 模式切换 */}
+              <motion.div
+                initial={{ filter: 'blur(10px)', opacity: 0, y: 20 }}
+                animate={{ filter: 'blur(0px)', opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, ease: 'easeOut', delay: 0.2 }}
+                className="glass-panel rounded-full p-1.5 flex items-center gap-1"
+              >
+                {[['countdown', '倒计时'], ['countup', '正计时']].map(([m, label]) => (
+                  <button
+                    key={m}
+                    onClick={() => switchMode(m)}
+                    className={
+                      m === mode
+                        ? 'bg-white text-black rounded-full px-6 py-2 text-sm font-semibold font-body whitespace-nowrap'
+                        : 'rounded-full px-6 py-2 text-sm font-medium text-white/80 font-body whitespace-nowrap'
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </motion.div>
+              {/* 时钟样式 */}
+              <motion.div
+                initial={{ filter: 'blur(10px)', opacity: 0, y: 20 }}
+                animate={{ filter: 'blur(0px)', opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, ease: 'easeOut', delay: 0.3 }}
+                className="glass-panel rounded-full p-1.5 flex items-center gap-1 mt-5"
+              >
+                {[['ring', '圆环'], ['flip', '翻页']].map(([s, label]) => (
+                  <button
+                    key={s}
+                    onClick={() => setClockStyle(s)}
+                    className={
+                      s === clockStyle
+                        ? 'bg-white text-black rounded-full px-4 py-1.5 text-xs font-semibold font-body whitespace-nowrap'
+                        : 'rounded-full px-4 py-1.5 text-xs font-medium text-white/80 font-body whitespace-nowrap'
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </motion.div>
+              {/* 倒计时设置 */}
+              {mode === 'countdown' && (
+                <motion.div
+                  initial={{ filter: 'blur(10px)', opacity: 0, y: 20 }}
+                  animate={{ filter: 'blur(0px)', opacity: 1, y: 0 }}
+                  transition={{ duration: 0.8, ease: 'easeOut', delay: 0.35 }}
+                  className="flex flex-col items-center gap-3 mt-6"
+                >
+                  <div className="flex items-center gap-2 flex-wrap justify-center">
+                    {PRESETS.map((p) => (
+                      <button
+                        key={p.label}
+                        disabled={status === 'running'}
+                        onClick={() => applyPreset(p.ms)}
+                        className={
+                          'glass-panel rounded-full px-4 py-1.5 text-xs font-medium font-body whitespace-nowrap disabled:opacity-40 ' +
+                          (durationMs === p.ms && status !== 'finished' ? 'text-white' : 'text-white/80')
+                        }
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="glass-panel rounded-full px-4 py-1.5 flex items-center gap-2">
+                    <input
+                      id="custom-min"
+                      type="text"
+                      inputMode="numeric"
+                      disabled={status === 'running'}
+                      value={customMin}
+                      onChange={(e) => { const v = digits(e.target.value); setCustomMin(v); applyCustom(v, customSec); }}
+                      className="w-12 bg-transparent outline-none text-center text-white font-body font-light text-lg tabular-nums disabled:opacity-40"
+                      placeholder="25"
+                    />
+                    <span className="text-xs text-white/70 font-body">分</span>
+                    <input
+                      id="custom-sec"
+                      type="text"
+                      inputMode="numeric"
+                      disabled={status === 'running'}
+                      value={customSec}
+                      onChange={(e) => { const v = digits(e.target.value); setCustomSec(v); applyCustom(customMin, v); }}
+                      className="w-12 bg-transparent outline-none text-center text-white font-body font-light text-lg tabular-nums disabled:opacity-40"
+                      placeholder="00"
+                    />
+                    <span className="text-xs text-white/70 font-body">秒</span>
+                    <span className="text-[11px] text-white/60 font-body ml-1">自定义</span>
+                  </div>
+                </motion.div>
+              )}
+
+              {/* 时钟显示 */}
+              <motion.div
+                initial={{ filter: 'blur(10px)', opacity: 0, y: 20 }}
+                animate={{ filter: 'blur(0px)', opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, ease: 'easeOut', delay: 0.5 }}
+                className="mt-8 flex flex-col items-center justify-center"
+              >
+                {clockStyle === 'ring' && (
+                  <div className="relative flex items-center justify-center">
+                    <svg viewBox="0 0 320 320" className="w-[260px] h-[260px] md:w-[340px] md:h-[340px] -rotate-90">
+                      <circle cx="160" cy="160" r="150" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="3" />
+                      <circle
+                        cx="160" cy="160" r="150" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="3" strokeLinecap="round"
+                        strokeDasharray={RING_C}
+                        strokeDashoffset={RING_C * (1 - progress)}
+                        className={status === 'finished' ? 'timer-flash' : ''}
+                        style={{ transition: 'stroke-dashoffset 0.25s linear' }}
+                      />
+                    </svg>
+                    <div className={'absolute inset-0 flex flex-col items-center justify-center ' + (status === 'finished' ? 'timer-flash' : '')}>
+                      <p id="timer-time" className="font-body font-light text-white text-6xl md:text-8xl leading-none tracking-tight tabular-nums">
+                        {timeText}
+                      </p>
+                      <span id="timer-status" className="glass-panel rounded-full px-3.5 py-1 text-xs font-medium text-white/90 font-body mt-5">
+                        {statusText}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {clockStyle === 'flip' && (
+                  <div className="flex flex-col items-center gap-5">
+                    <FlipClock ms={clockMs} />
+                    <span id="timer-status" className="glass-panel rounded-full px-3.5 py-1 text-xs font-medium text-white/90 font-body">
+                      {statusText}
+                    </span>
+                  </div>
+                )}
+
+
+              </motion.div>
+
+              {/* 控制按钮 */}
+              <motion.div
+                initial={{ filter: 'blur(10px)', opacity: 0, y: 20 }}
+                animate={{ filter: 'blur(0px)', opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, ease: 'easeOut', delay: 0.65 }}
+                className="flex items-center gap-4 mt-8"
+              >
+                <button
+                  onClick={toggle}
+                  className="glass-panel rounded-full px-8 py-3 text-sm font-medium text-white font-body min-w-[120px]"
+                >
+                  {status === 'running' ? '暂停' : status === 'paused' ? '继续' : '开始'}
+                </button>
+                <button
+                  onClick={reset}
+                  className="glass-panel rounded-full px-6 py-3 text-sm font-medium text-white/90 font-body"
+                >
+                  重置
+                </button>
+              </motion.div>
+
+              <p className="text-[11px] text-white/60 font-body mt-6">
+                空格 = 开始/暂停 · R = 重置
+              </p>
+            </main>
+          </div>
+        </section>
+      );
+    };
+
+    const App = window.App = () => <TimerApp />;
+
+    (function () {
+      const origError = console.error;
+      console.error = function () {
+        const msg = String(arguments[0] || '');
+        if (/unique "key" prop/.test(msg) || /Each child in a list should have a unique/.test(msg)) return;
+        origError.apply(console, arguments);
+      };
+    })();
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    })();
+  </script>
+</body>
+</html>
