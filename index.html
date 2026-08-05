@@ -346,6 +346,27 @@
       } catch (e) {}
     };
 
+    let tickToggle = false;
+    const tickSound = () => {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        tickToggle = !tickToggle;
+        const freq = tickToggle ? 2400 : 1700;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.5, now + 0.04);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      } catch (e) {}
+    };
     const PRESETS = [
       { label: '25 分钟', ms: 25 * 60 * 1000 },
       { label: '5 分钟', ms: 5 * 60 * 1000 },
@@ -412,6 +433,10 @@
       const [startAt, setStartAt] = useState(null);
       const [nowTick, setNowTick] = useState(Date.now());
       const [muted, setMuted] = useState(false);
+      const [ticking, setTicking] = useState(true);
+      const tickingRef = useRef(ticking);
+      tickingRef.current = ticking;
+      const lastTickSecRef = useRef(null);
       const [clockStyle, setClockStyle] = useState('ring');
       const [customMin, setCustomMin] = useState('25');
       const [customSec, setCustomSec] = useState('0');
@@ -435,10 +460,16 @@
             setEndAt(null);
             if (!muted) beep();
             notifyDone();
+          } else if (tickingRef.current) {
+            const sec = Math.floor((mode === 'countdown' ? Math.max(0, endAt - now) : Math.max(0, now - startAt)) / 1000);
+            if (sec !== lastTickSecRef.current) {
+              lastTickSecRef.current = sec;
+              tickSound();
+            }
           }
         }, 200);
         return () => clearInterval(id);
-      }, [status, mode, endAt, muted]);
+      }, [status, mode, endAt, muted, startAt]);
 
       // 页面标题
       useEffect(() => {
@@ -455,8 +486,10 @@
           if (status === 'idle' || status === 'finished') {
             setRemainingMs(durationMs);
             setEndAt(Date.now() + durationMs);
+            lastTickSecRef.current = Math.floor(durationMs / 1000);
           } else if (status === 'paused') {
             setEndAt(Date.now() + Math.max(0, remainingMs));
+            lastTickSecRef.current = Math.floor(Math.max(0, remainingMs) / 1000);
           }
           ensureAudio();
           requestNotifyPermission();
@@ -464,8 +497,10 @@
           if (status === 'idle' || status === 'finished') {
             setElapsedMs(0);
             setStartAt(Date.now());
+            lastTickSecRef.current = 0;
           } else if (status === 'paused') {
             setStartAt(Date.now() - elapsedMs);
+            lastTickSecRef.current = Math.floor(elapsedMs / 1000);
           }
           ensureAudio();
         }
@@ -577,12 +612,20 @@
           <div className="relative z-10 flex flex-col min-h-screen">
             <header className="fixed top-4 left-0 right-0 z-50 flex items-center justify-between px-8 lg:px-16">
               <div className="w-12 h-12 glass-panel rounded-full flex items-center justify-center font-heading italic text-white text-xl">a</div>
-              <button
-                onClick={() => setMuted(!muted)}
-                className="glass-panel rounded-full px-4 py-2 text-xs font-medium text-white/90 font-body"
-              >
-                {muted ? '取消静音' : '静音'}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setTicking(!ticking)}
+                  className="glass-panel rounded-full px-4 py-2 text-xs font-medium text-white/90 font-body"
+                >
+                  {ticking ? '滴答声：开' : '滴答声：关'}
+                </button>
+                <button
+                  onClick={() => setMuted(!muted)}
+                  className="glass-panel rounded-full px-4 py-2 text-xs font-medium text-white/90 font-body"
+                >
+                  {muted ? '取消静音' : '静音'}
+                </button>
+              </div>
             </header>
 
             <main className="flex-1 flex flex-col items-center justify-center px-4 pt-24 pb-10">
